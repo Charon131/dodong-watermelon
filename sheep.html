@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FFF4E6" />
+<title>狗了个狗 🐶 比格多栋游乐场</title>
+<style>
+  :root {
+    --bg1: #FFF7EB;
+    --bg2: #FDE5C8;
+    --card: rgba(255, 255, 255, 0.92);
+    --border: #E8C39E;
+    --brown: #6B3E26;
+    --brown-soft: #9C6B4E;
+    --accent: #F59E0B;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--brown);
+    touch-action: manipulation;
+  }
+  .app {
+    display: flex; flex-direction: column; align-items: center;
+    width: 100%; max-width: 480px; height: 100dvh; margin: 0 auto;
+    padding: max(8px, env(safe-area-inset-top)) 22px max(10px, env(safe-area-inset-bottom)) 22px;
+    gap: 7px;
+  }
+  .header {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-shrink: 0;
+  }
+  .title-box { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    height: 34px; min-width: 34px; padding: 0 9px; border-radius: 11px;
+    border: 2px solid var(--border); background: var(--card); color: var(--brown);
+    font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+    text-decoration: none; cursor: pointer; box-shadow: 0 2px 6px rgba(107,62,38,0.08);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.wer-mode { background: #FEF3C7; border-color: #F59E0B; color: #B45309; }
+  .game-title { font-size: 17px; font-weight: 900; margin: 0; }
+  .right-btns { display: flex; gap: 5px; align-items: center; }
+
+  .sub-bar {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-shrink: 0;
+  }
+  .diff-tabs {
+    display: flex; background: rgba(255,255,255,0.75); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 2px; gap: 2px;
+  }
+  .diff-btn {
+    border: none; background: transparent; color: var(--brown-soft);
+    font-size: 11.5px; font-weight: 800; padding: 4px 8px; border-radius: 9px; cursor: pointer;
+  }
+  .diff-btn.active {
+    background: linear-gradient(135deg, #F59E0B, #EA580C); color: #fff;
+  }
+  .stat-pill {
+    font-size: 11.5px; font-weight: 800; background: var(--card); border: 1.5px solid var(--border);
+    padding: 4px 9px; border-radius: 999px; color: var(--brown); white-space: nowrap;
+  }
+
+  .board-shell {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .board {
+    position: relative;
+    width: 100%; max-width: 370px; aspect-ratio: 360 / 338; max-height: 100%;
+    background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.62) 0%, rgba(254,243,199,0.45) 100%);
+    border: 2.5px dashed rgba(217, 159, 98, 0.55);
+    border-radius: 20px;
+    touch-action: none;
+  }
+  .tile {
+    position: absolute;
+    border-radius: 11px;
+    background: #FFFDF9;
+    border: 2px solid #E2B88C;
+    box-shadow: 0 4px 0 #C99663, 0 6px 10px rgba(107,62,38,0.16);
+    padding: 3px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, filter 0.16s ease, opacity 0.16s ease;
+    will-change: transform;
+  }
+  .tile:active:not(.blocked) { transform: scale(0.92) translateY(2px); }
+  .tile-inner {
+    width: 100%; height: 100%; border-radius: 7px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--ring, #F59E0B);
+    background: #fff;
+  }
+  .tile img { width: 92%; height: 92%; object-fit: contain; pointer-events: none; }
+  .tile.blocked {
+    filter: brightness(0.56) saturate(0.75);
+    cursor: default;
+    pointer-events: none;
+  }
+  .tile.pop-in { animation: popIn 0.22s ease; }
+  @keyframes popIn {
+    0% { transform: scale(0.7); opacity: 0.4; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .holding-wrap {
+    width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    flex-shrink: 0;
+  }
+  .holding-slot {
+    width: 44px; height: 46px; border-radius: 10px;
+    background: #FFFDF9; border: 2px solid #F59E0B;
+    box-shadow: 0 3px 0 #D97706;
+    padding: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    animation: popIn 0.18s ease;
+  }
+  .holding-slot img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+  .holding-hint {
+    font-size: 11px; color: var(--brown-soft); opacity: 0.72; font-weight: 700;
+  }
+
+  .tray-box {
+    width: 100%; background: #B87B4B; border: 3px solid #8A532B;
+    border-radius: 16px; padding: 6px;
+    box-shadow: inset 0 3px 6px rgba(68, 35, 14, 0.28), 0 4px 10px rgba(107,62,38,0.16);
+    flex-shrink: 0;
+  }
+  .tray-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+  }
+  .tray-slot {
+    aspect-ratio: 1 / 1.06; border-radius: 9px;
+    background: rgba(255, 248, 238, 0.25);
+    border: 1.5px dashed rgba(255, 244, 230, 0.45);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  .tray-slot.filled {
+    background: #FFFDF9; border: 2px solid #E8C39E; border-style: solid;
+    box-shadow: 0 2px 0 #8A532B;
+    padding: 2px;
+  }
+  .tray-slot.filled img { width: 96%; height: 96%; object-fit: contain; border-radius: 6px; }
+  .tray-slot.warn { border-color: #EF4444; background: rgba(254, 226, 226, 0.45); }
+  .tray-slot.burst { animation: burstOut 0.24s ease; }
+  @keyframes burstOut {
+    0% { transform: scale(1.18); background: #FEF08A; }
+    100% { transform: scale(1); background: rgba(255,248,238,0.25); }
+  }
+
+  .tools-bar {
+    width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    flex-shrink: 0;
+  }
+  .tool-btn {
+    border: 2px solid var(--border); background: var(--card); color: var(--brown);
+    border-radius: 13px; padding: 8px 4px; font-size: 12.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer; box-shadow: 0 3px 0 rgba(139,90,43,0.12);
+    position: relative;
+  }
+  .tool-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(139,90,43,0.12); }
+  .tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .badge {
+    font-size: 10.5px; background: #F59E0B; color: #fff;
+    padding: 1px 6px; border-radius: 999px; font-weight: 900;
+  }
+
+  .toast {
+    position: fixed; top: 54px; left: 50%; transform: translateX(-50%) scale(0.86);
+    background: linear-gradient(135deg, #F59E0B, #EA580C); color: #fff;
+    font-size: 13px; font-weight: 900; padding: 6px 14px; border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(234,88,12,0.34); opacity: 0; pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s; z-index: 90; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(58, 32, 16, 0.56);
+    display: none; align-items: center; justify-content: center; padding: 24px; z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 320px; background: #FFFDF9; border: 3px solid #E5B483;
+    border-radius: 22px; padding: 20px 18px; text-align: center;
+    box-shadow: 0 16px 36px rgba(58,32,16,0.28);
+  }
+  .modal img { width: 82px; height: 82px; object-fit: contain; margin-bottom: 6px; }
+  .modal h2 { margin: 0 0 8px 0; font-size: 20px; font-weight: 900; }
+  .modal p { margin: 0 0 16px 0; font-size: 13.5px; color: var(--brown-soft); line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+  .m-btn {
+    flex: 1; border: none; border-radius: 13px; padding: 10px 12px; font-size: 14px; font-weight: 900;
+    cursor: pointer;
+  }
+  .m-btn.primary { background: linear-gradient(135deg, #F59E0B, #EA580C); color: #fff; }
+  .m-btn.secondary { background: #F5E6D3; color: var(--brown); }
+</style>
+</head>
+<body>
+<div class="toast" id="toast">🐶 WÉR!</div>
+<div class="app">
+  <div class="header">
+    <div class="title-box">
+      <a class="icon-btn" href="./hub.html" title="返回游乐场" aria-label="返回游乐场">🎡</a>
+      <h1 class="game-title">狗了个狗</h1>
+    </div>
+    <div class="right-btns">
+      <button class="icon-btn" id="soundBtn">🐶 wer叫</button>
+      <button class="icon-btn" id="restartBtn" title="重新开始">🔄</button>
+    </div>
+  </div>
+
+  <div class="sub-bar">
+    <div class="diff-tabs" id="diffTabs">
+      <button class="diff-btn" data-diff="easy">轻松</button>
+      <button class="diff-btn active" data-diff="normal">标准</button>
+      <button class="diff-btn" data-diff="hard">挑战</button>
+    </div>
+    <div class="stat-pill" id="remainPill">剩 108 张 · 🏆 0</div>
+  </div>
+
+  <div class="board-shell">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="holding-wrap" id="holdingWrap">
+    <span class="holding-hint">⬆️ 点「移出」可暂存 3 张多栋在这里</span>
+  </div>
+
+  <div class="tray-box">
+    <div class="tray-grid" id="trayGrid"></div>
+  </div>
+
+  <div class="tools-bar">
+    <button class="tool-btn" id="btnOut">⬆️ 移出 <span class="badge" id="cntOut">3</span></button>
+    <button class="tool-btn" id="btnUndo">↩️ 撤回 <span class="badge" id="cntUndo">5</span></button>
+    <button class="tool-btn" id="btnShuffle">🔀 洗牌 <span class="badge" id="cntShuffle">3</span></button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <img id="modalImg" alt="比格多栋" />
+    <h2 id="modalTitle">提示</h2>
+    <p id="modalDesc"></p>
+    <div class="modal-btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script src="./assets/dodong-kit.js"></script>
+<script>
+(() => {
+  const { DODONGS } = window.DodongKit;
+  const SAVE_KEY = 'dodong_sheep_save_v1';
+  const WINS_KEY = 'dodong_sheep_wins';
+
+  const VW = 360, VH = 338, TW = 50, TH = 56;
+  const DIFFS = {
+    easy:   { label: '轻松', types: 9,  total: 60,  layers: 4, sideEach: 6 },
+    normal: { label: '标准', types: 12, total: 108, layers: 6, sideEach: 12 },
+    hard:   { label: '挑战', types: 15, total: 162, layers: 8, sideEach: 18 },
+  };
+
+  let state = {
+    diff: 'normal',
+    board: [],    // { id, type, x, y, z }
+    tray: [],     // { id, type, orig }
+    holding: [],  // { id, type, orig }
+    history: [],  // { tile, from: 'board'|'holding' }
+    tools: { out: 3, undo: 5, shuffle: 3 },
+    revived: false,
+    over: false,
+  };
+
+  let wins = Number(localStorage.getItem(WINS_KEY) || 0);
+  let burstIndices = [];
+
+  const boardEl = document.getElementById('board');
+  const trayEl = document.getElementById('trayGrid');
+  const holdingEl = document.getElementById('holdingWrap');
+  const remainPill = document.getElementById('remainPill');
+  const toastEl = document.getElementById('toast');
+  const modalBg = document.getElementById('modalBg');
+  const modalImg = document.getElementById('modalImg');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalDesc = document.getElementById('modalDesc');
+  const modalBtns = document.getElementById('modalBtns');
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+  }
+
+  DodongKit.bindSoundBtn(document.getElementById('soundBtn'), showToast);
+
+  function openModal(imgIdx, title, desc, buttons) {
+    modalImg.src = DODONGS[imgIdx].circle;
+    modalTitle.textContent = title;
+    modalDesc.textContent = desc;
+    modalBtns.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = 'm-btn ' + (b.primary ? 'primary' : 'secondary');
+      btn.textContent = b.text;
+      btn.addEventListener('click', () => {
+        modalBg.classList.remove('open');
+        if (b.onClick) b.onClick();
+      });
+      modalBtns.appendChild(btn);
+    });
+    modalBg.classList.add('open');
+  }
+
+  function shuffleArr(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function generateSlots(diffKey) {
+    const cfg = DIFFS[diffKey];
+    const slots = [];
+    let z = 1;
+
+    // 2 classic side stacks at bottom-left & bottom-right
+    for (let i = 0; i < cfg.sideEach; i++) {
+      slots.push({ x: 10 + i * 3.2, y: 266, z: z++ });
+      slots.push({ x: 300 - i * 3.2, y: 266, z: z++ });
+    }
+
+    // Center layered grid patterns (alternating 5x4 and 4x4 offset grids!)
+    const centerNeed = cfg.total - cfg.sideEach * 2;
+    const perLayer = Math.ceil(centerNeed / cfg.layers);
+    let made = 0;
+
+    for (let l = 0; l < cfg.layers && made < centerNeed; l++) {
+      const isOffset = l % 2 === 1;
+      const cols = isOffset ? 4 : 5;
+      const rows = isOffset ? 4 : 4;
+      const startX = isOffset ? 78 : 52;
+      const startY = isOffset ? 36 : 16;
+      const stepX = 52;
+      const stepY = 58;
+
+      const candidates = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          // Leave bottom corners slightly lighter on higher layers for visual pyramid
+          if (l >= cfg.layers - 2 && (c === 0 || c === cols - 1) && (r === 0 || r === rows - 1)) continue;
+          candidates.push({
+            x: startX + c * stepX + (Math.random() * 4 - 2),
+            y: startY + r * stepY + (Math.random() * 4 - 2),
+          });
+        }
+      }
+      shuffleArr(candidates);
+      const take = Math.min(candidates.length, centerNeed - made, perLayer + (l < cfg.layers - 1 ? 0 : 99));
+      for (let k = 0; k < take; k++) {
+        slots.push({ x: Math.round(candidates[k].x), y: Math.round(candidates[k].y), z: z++ });
+        made++;
+      }
+    }
+
+    // Fill any tiny remainder near center top
+    while (slots.length < cfg.total) {
+      slots.push({
+        x: Math.round(95 + Math.random() * 120),
+        y: Math.round(55 + Math.random() * 130),
+        z: z++,
+      });
+    }
+    return slots;
+  }
+
+  function newGame(diffKey = state.diff) {
+    const cfg = DIFFS[diffKey];
+    const slots = generateSlots(diffKey);
+    const groups = cfg.total / 3;
+
+    // Exact multiples of 3 for every type!
+    const typePool = [];
+    for (let g = 0; g < groups; g++) {
+      const t = g % cfg.types;
+      typePool.push(t, t, t);
+    }
+    shuffleArr(typePool);
+
+    // Guarantee top 12 exposed cards have at least 2 instant triples so opening feels snappy!
+    const topStart = Math.max(0, slots.length - 12);
+    const tA = typePool[topStart];
+    const idx2 = typePool.indexOf(tA, 0);
+    if (idx2 >= 0 && idx2 < topStart) {
+      [typePool[topStart + 1], typePool[idx2]] = [typePool[idx2], typePool[topStart + 1]];
+    }
+
+    const board = slots.map((s, idx) => ({
+      id: idx + 1,
+      type: typePool[idx],
+      x: s.x,
+      y: s.y,
+      z: s.z,
+    }));
+
+    state = {
+      diff: diffKey,
+      board,
+      tray: [],
+      holding: [],
+      history: [],
+      tools: { out: 3, undo: 5, shuffle: 3 },
+      revived: false,
+      over: false,
+    };
+    saveState();
+    syncDiffTabs();
+    render();
+    showToast(`🐶 ${cfg.label}模式开始！（${cfg.total}张）`);
+  }
+
+  function isBlocked(tile) {
+    for (let i = 0; i < state.board.length; i++) {
+      const other = state.board[i];
+      if (other.z > tile.z) {
+        if (Math.abs(other.x - tile.x) < TW * 0.85 && Math.abs(other.y - tile.y) < TH * 0.85) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function insertIntoTray(item, fromSource) {
+    if (state.over) return;
+    if (state.tray.length >= 7) return;
+    DodongKit.ensureAudio();
+    DodongKit.playTap();
+
+    // Group next to same type
+    let insertIdx = state.tray.length;
+    for (let i = state.tray.length - 1; i >= 0; i--) {
+      if (state.tray[i].type === item.type) {
+        insertIdx = i + 1;
+        break;
+      }
+    }
+    state.tray.splice(insertIdx, 0, item);
+    state.history.push({ id: item.id, from: fromSource });
+    if (state.history.length > 30) state.history.shift();
+
+    // Check triple match
+    const sameIdx = [];
+    state.tray.forEach((t, i) => { if (t.type === item.type) sameIdx.push(i); });
+    if (sameIdx.length >= 3) {
+      const rm = sameIdx.slice(0, 3);
+      burstIndices = [...rm];
+      // Remove from right to left
+      for (let k = rm.length - 1; k >= 0; k--) {
+        state.tray.splice(rm[k], 1);
+      }
+      // Clear history entries for eliminated tiles so undo won't revive cleared ones
+      const rmIds = new Set([item.id]);
+      state.history = state.history.filter(h => state.tray.some(t => t.id === h.id));
+
+      const big = item.type >= 10;
+      DodongKit.playMatch(item.type, big);
+      showToast(`✨ 消除 3 只「${DODONGS[item.type].name}」！`);
+      setTimeout(() => { burstIndices = []; renderTray(); }, 250);
+    }
+
+    checkEnd();
+    saveState();
+    render();
+  }
+
+  function pickBoardTile(id) {
+    if (state.over || state.tray.length >= 7) return;
+    const idx = state.board.findIndex(t => t.id === id);
+    if (idx === -1) return;
+    const tile = state.board[idx];
+    if (isBlocked(tile)) return;
+    state.board.splice(idx, 1);
+    insertIntoTray({ id: tile.id, type: tile.type, orig: { x: tile.x, y: tile.y, z: tile.z } }, 'board');
+  }
+
+  function pickHoldingTile(id) {
+    if (state.over || state.tray.length >= 7) return;
+    const idx = state.holding.findIndex(t => t.id === id);
+    if (idx === -1) return;
+    const item = state.holding.splice(idx, 1)[0];
+    insertIntoTray(item, 'holding');
+  }
+
+  function checkEnd() {
+    const remaining = state.board.length + state.holding.length + state.tray.length;
+    if (remaining === 0) {
+      state.over = true;
+      wins++;
+      try {
+        localStorage.setItem(WINS_KEY, String(wins));
+        localStorage.removeItem(SAVE_KEY);
+      } catch {}
+      DodongKit.playWin();
+      openModal(10, '🎉 恭喜清空全部多栋！', `你已经累计通关 ${wins} 次《狗了个狗》啦，手气太稳了！`, [
+        { text: '再来一局', primary: true, onClick: () => newGame(state.diff) },
+        { text: '回游乐场', primary: false, onClick: () => { location.href = './hub.html'; } },
+      ]);
+      return;
+    }
+
+    if (state.tray.length >= 7) {
+      state.over = true;
+      DodongKit.playLose();
+      const btns = [];
+      if (!state.revived) {
+        btns.push({
+          text: '✨ 免费移出3张续命',
+          primary: true,
+          onClick: () => {
+            state.revived = true;
+            state.over = false;
+            moveOutThree(true);
+          },
+        });
+      }
+      btns.push({ text: '🔄 重新挑战', primary: state.revived, onClick: () => newGame(state.diff) });
+      openModal(6, '🐶 槽位装满啦！', '还差一点点就能全消完～可以免费移出 3 张多栋继续，或者直接开新局！', btns);
+    }
+  }
+
+  function moveOutThree(free = false) {
+    if (!free && (state.tools.out <= 0 || state.over)) return;
+    if (state.tray.length === 0) { showToast('槽里还没有多栋哦'); return; }
+    if (state.holding.length >= 6) { showToast('暂存区已满，先消几张吧！'); return; }
+    const count = Math.min(3, state.tray.length, 6 - state.holding.length);
+    const moved = state.tray.splice(0, count);
+    state.holding.push(...moved);
+    if (!free) state.tools.out--;
+    state.history = state.history.filter(h => state.tray.some(t => t.id === h.id));
+    DodongKit.playTap();
+    showToast(`⬆️ 已移出 ${count} 张多栋到上方暂存！`);
+    saveState();
+    render();
+  }
+
+  function undoMove() {
+    if (state.tools.undo <= 0 || state.over) return;
+    if (state.history.length === 0 || state.tray.length === 0) {
+      showToast('目前没有可撤回的一步～');
+      return;
+    }
+    const last = state.history.pop();
+    const idx = state.tray.findIndex(t => t.id === last.id);
+    if (idx === -1) {
+      showToast('上一步已经消掉啦，无法撤回');
+      return;
+    }
+    const item = state.tray.splice(idx, 1)[0];
+    if (last.from === 'holding') {
+      state.holding.push(item);
+    } else {
+      state.board.push({ id: item.id, type: item.type, x: item.orig.x, y: item.orig.y, z: item.orig.z });
+    }
+    state.tools.undo--;
+    DodongKit.playTap();
+    showToast('↩️ 已撤回上一步');
+    saveState();
+    render();
+  }
+
+  function shuffleBoard() {
+    if (state.tools.shuffle <= 0 || state.over || state.board.length < 2) return;
+    openModal(11, '🔀 确认洗牌？', '将打乱场上所有剩余多栋的图案（不影响下面卡槽），确认使用洗牌吗？', [
+      { text: '取消', primary: false },
+      {
+        text: '确认洗牌',
+        primary: true,
+        onClick: () => {
+          const types = state.board.map(t => t.type);
+          shuffleArr(types);
+          state.board.forEach((t, i) => { t.type = types[i]; });
+          state.tools.shuffle--;
+          DodongKit.playMatch(5, false);
+          showToast('🔀 洗牌完成，眼前一亮！');
+          saveState();
+          render(true);
+        },
+      },
+    ]);
+  }
+
+  function renderBoard(animate = false) {
+    boardEl.innerHTML = '';
+    const sorted = [...state.board].sort((a, b) => a.z - b.z);
+    sorted.forEach(tile => {
+      const blocked = isBlocked(tile);
+      const info = DODONGS[tile.type];
+      const el = document.createElement('div');
+      el.className = 'tile' + (blocked ? ' blocked' : '') + (animate ? ' pop-in' : '');
+      el.style.left = (tile.x / VW * 100) + '%';
+      el.style.top = (tile.y / VH * 100) + '%';
+      el.style.width = (TW / VW * 100) + '%';
+      el.style.height = (TH / VH * 100) + '%';
+      el.style.zIndex = tile.z;
+      el.innerHTML = `<div class="tile-inner" style="--ring:${info.ring}"><img src="${info.square}" alt="${info.name}" /></div>`;
+      if (!blocked) {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          pickBoardTile(tile.id);
+        });
+      }
+      boardEl.appendChild(el);
+    });
+  }
+
+  function renderHolding() {
+    holdingEl.innerHTML = '';
+    if (state.holding.length === 0) {
+      holdingEl.innerHTML = '<span class="holding-hint">⬆️ 点「移出」可暂存 3 张多栋在这里</span>';
+      return;
+    }
+    state.holding.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'holding-slot';
+      div.innerHTML = `<img src="${DODONGS[item.type].square}" alt="${DODONGS[item.type].name}" />`;
+      div.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        pickHoldingTile(item.id);
+      });
+      holdingEl.appendChild(div);
+    });
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    for (let i = 0; i < 7; i++) {
+      const slot = document.createElement('div');
+      const item = state.tray[i];
+      let cls = 'tray-slot';
+      if (item) cls += ' filled';
+      if (state.tray.length >= 6 && !item) cls += ' warn';
+      if (burstIndices.includes(i)) cls += ' burst';
+      slot.className = cls;
+      if (item) {
+        slot.innerHTML = `<img src="${DODONGS[item.type].square}" alt="${DODONGS[item.type].name}" />`;
+      }
+      trayEl.appendChild(slot);
+    }
+  }
+
+  function render(animate = false) {
+    renderBoard(animate);
+    renderHolding();
+    renderTray();
+    const rem = state.board.length + state.holding.length + state.tray.length;
+    remainPill.textContent = `剩 ${rem} 张 · 🏆 ${wins}`;
+    document.getElementById('cntOut').textContent = state.tools.out;
+    document.getElementById('cntUndo').textContent = state.tools.undo;
+    document.getElementById('cntShuffle').textContent = state.tools.shuffle;
+    document.getElementById('btnOut').disabled = state.tools.out <= 0 || state.tray.length === 0;
+    document.getElementById('btnUndo').disabled = state.tools.undo <= 0 || state.history.length === 0;
+    document.getElementById('btnShuffle').disabled = state.tools.shuffle <= 0 || state.board.length < 2;
+  }
+
+  function syncDiffTabs() {
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.diff === state.diff);
+    });
+  }
+
+  function saveState() {
+    if (state.over) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.board) || d.board.length + (d.holding?.length || 0) + (d.tray?.length || 0) === 0) return false;
+      state = d;
+      syncDiffTabs();
+      render();
+      showToast('💾 已恢复上次《狗了个狗》进度！');
+      return true;
+    } catch { return false; }
+  }
+
+  document.getElementById('btnOut').addEventListener('click', () => moveOutThree(false));
+  document.getElementById('btnUndo').addEventListener('click', undoMove);
+  document.getElementById('btnShuffle').addEventListener('click', shuffleBoard);
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    openModal(0, '🔄 确认重新开始？', '当前这局的进度会被清空并重新发牌哦。', [
+      { text: '取消', primary: false },
+      { text: '重新开始', primary: true, onClick: () => newGame(state.diff) },
+    ]);
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetDiff = btn.dataset.diff;
+      if (targetDiff === state.diff && !state.over) return;
+      openModal(4, `切换「${DIFFS[targetDiff].label}」模式？`, `将开启一局新的 ${DIFFS[targetDiff].total} 张多栋挑战。`, [
+        { text: '取消', primary: false },
+        { text: '立即切换', primary: true, onClick: () => newGame(targetDiff) },
+      ]);
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+  window.addEventListener('pagehide', saveState);
+
+  if (!loadState()) newGame('normal');
+})();
+</script>
+</body>
+</html>

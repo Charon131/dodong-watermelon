@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FFF4E6" />
+<title>抓多栋 🍲 比格多栋游乐场</title>
+<style>
+  :root {
+    --bg1: #FFF7EB;
+    --bg2: #FDE5C8;
+    --card: rgba(255, 255, 255, 0.92);
+    --border: #E8C39E;
+    --brown: #6B3E26;
+    --brown-soft: #9C6B4E;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--brown);
+    touch-action: manipulation;
+  }
+  .app {
+    display: flex; flex-direction: column; align-items: center;
+    width: 100%; max-width: 480px; height: 100dvh; margin: 0 auto;
+    padding: max(8px, env(safe-area-inset-top)) 22px max(10px, env(safe-area-inset-bottom)) 22px;
+    gap: 8px;
+  }
+  .header {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-shrink: 0;
+  }
+  .title-box { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    height: 34px; min-width: 34px; padding: 0 9px; border-radius: 11px;
+    border: 2px solid var(--border); background: var(--card); color: var(--brown);
+    font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+    text-decoration: none; cursor: pointer; box-shadow: 0 2px 6px rgba(107,62,38,0.08);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.wer-mode { background: #FEF3C7; border-color: #F59E0B; color: #B45309; }
+  .game-title { font-size: 17px; font-weight: 900; margin: 0; }
+  .right-btns { display: flex; gap: 5px; align-items: center; }
+
+  .sub-bar {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-shrink: 0;
+  }
+  .diff-tabs {
+    display: flex; background: rgba(255,255,255,0.75); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 2px; gap: 2px;
+  }
+  .diff-btn {
+    border: none; background: transparent; color: var(--brown-soft);
+    font-size: 11.5px; font-weight: 800; padding: 4px 8px; border-radius: 9px; cursor: pointer;
+  }
+  .diff-btn.active { background: linear-gradient(135deg, #65A30D, #16A34A); color: #fff; }
+  .stat-pill {
+    font-size: 11.5px; font-weight: 800; background: var(--card); border: 1.5px solid var(--border);
+    padding: 4px 9px; border-radius: 999px; color: var(--brown); white-space: nowrap;
+  }
+
+  .pot-shell {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  #potCanvas {
+    width: 100%; max-width: 380px; aspect-ratio: 1 / 1; max-height: 100%;
+    touch-action: none; cursor: pointer;
+    display: block;
+  }
+
+  .tray-box {
+    width: 100%; background: #B87B4B; border: 3px solid #8A532B;
+    border-radius: 16px; padding: 6px;
+    box-shadow: inset 0 3px 6px rgba(68, 35, 14, 0.28), 0 4px 10px rgba(107,62,38,0.16);
+    flex-shrink: 0;
+  }
+  .tray-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .tray-slot {
+    aspect-ratio: 1 / 1; border-radius: 50%;
+    background: rgba(255, 248, 238, 0.25);
+    border: 1.5px dashed rgba(255, 244, 230, 0.45);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .tray-slot.filled {
+    background: #FFFDF9; border: 2px solid #E8C39E; border-style: solid;
+    box-shadow: 0 2px 4px rgba(68,35,14,0.22);
+    padding: 1px;
+  }
+  .tray-slot.filled img { width: 100%; height: 100%; object-fit: contain; }
+  .tray-slot.warn { border-color: #EF4444; background: rgba(254, 226, 226, 0.45); }
+  .tray-slot.burst { animation: burstOut 0.25s ease; }
+  @keyframes burstOut {
+    0% { transform: scale(1.22); background: #FEF08A; }
+    100% { transform: scale(1); background: rgba(255,248,238,0.25); }
+  }
+
+  .tools-bar {
+    width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    flex-shrink: 0;
+  }
+  .tool-btn {
+    border: 2px solid var(--border); background: var(--card); color: var(--brown);
+    border-radius: 13px; padding: 8px 4px; font-size: 12.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    cursor: pointer; box-shadow: 0 3px 0 rgba(139,90,43,0.12);
+  }
+  .tool-btn:active:not(:disabled) { transform: translateY(2px); }
+  .tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .badge {
+    font-size: 10.5px; background: #65A30D; color: #fff;
+    padding: 1px 6px; border-radius: 999px; font-weight: 900;
+  }
+
+  .toast {
+    position: fixed; top: 54px; left: 50%; transform: translateX(-50%) scale(0.86);
+    background: linear-gradient(135deg, #65A30D, #16A34A); color: #fff;
+    font-size: 13px; font-weight: 900; padding: 6px 14px; border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(22,163,74,0.32); opacity: 0; pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s; z-index: 90; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(58, 32, 16, 0.56);
+    display: none; align-items: center; justify-content: center; padding: 24px; z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 320px; background: #FFFDF9; border: 3px solid #E5B483;
+    border-radius: 22px; padding: 20px 18px; text-align: center;
+    box-shadow: 0 16px 36px rgba(58,32,16,0.28);
+  }
+  .modal img { width: 82px; height: 82px; object-fit: contain; margin-bottom: 6px; }
+  .modal h2 { margin: 0 0 8px 0; font-size: 20px; font-weight: 900; }
+  .modal p { margin: 0 0 16px 0; font-size: 13.5px; color: var(--brown-soft); line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+  .m-btn {
+    flex: 1; border: none; border-radius: 13px; padding: 10px 12px; font-size: 14px; font-weight: 900;
+    cursor: pointer;
+  }
+  .m-btn.primary { background: linear-gradient(135deg, #65A30D, #16A34A); color: #fff; }
+  .m-btn.secondary { background: #F5E6D3; color: var(--brown); }
+</style>
+</head>
+<body>
+<div class="toast" id="toast">🍲 抓一只多栋！</div>
+<div class="app">
+  <div class="header">
+    <div class="title-box">
+      <a class="icon-btn" href="./hub.html" title="返回游乐场" aria-label="返回游乐场">🎡</a>
+      <h1 class="game-title">抓多栋</h1>
+    </div>
+    <div class="right-btns">
+      <button class="icon-btn" id="soundBtn">🐶 wer叫</button>
+      <button class="icon-btn" id="restartBtn" title="重新开始">🔄</button>
+    </div>
+  </div>
+
+  <div class="sub-bar">
+    <div class="diff-tabs">
+      <button class="diff-btn" data-diff="small">小锅36只</button>
+      <button class="diff-btn active" data-diff="big">大锅54只</button>
+      <button class="diff-btn" data-diff="mega">满锅72只</button>
+    </div>
+    <div class="stat-pill" id="remainPill">锅里 54 只 · 🏆 0</div>
+  </div>
+
+  <div class="pot-shell">
+    <canvas id="potCanvas"></canvas>
+  </div>
+
+  <div class="tray-box">
+    <div class="tray-grid" id="trayGrid"></div>
+  </div>
+
+  <div class="tools-bar">
+    <button class="tool-btn" id="btnShake">🪇 颠锅 <span class="badge" id="cntShake">5</span></button>
+    <button class="tool-btn" id="btnUndo">↩️ 撤回 <span class="badge" id="cntUndo">5</span></button>
+    <button class="tool-btn" id="btnMagnet">🧲 凑一对 <span class="badge" id="cntMagnet">3</span></button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <img id="modalImg" alt="比格多栋" />
+    <h2 id="modalTitle">提示</h2>
+    <p id="modalDesc"></p>
+    <div class="modal-btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script src="./assets/matter.min.js"></script>
+<script src="./assets/dodong-kit.js"></script>
+<script>
+(() => {
+  const { Engine, World, Bodies, Body } = Matter;
+  const { DODONGS } = window.DodongKit;
+
+  const SAVE_KEY = 'dodong_catch_save_v1';
+  const WINS_KEY = 'dodong_catch_wins';
+
+  const LOGICAL = 380;
+  const CX = 190, CY = 190, POT_R = 162;
+
+  const DIFFS = {
+    small: { label: '小锅', total: 36, types: 12 },
+    big:   { label: '大锅', total: 54, types: 12 },
+    mega:  { label: '满锅', total: 72, types: 15 },
+  };
+
+  // Preload sprite Image objects
+  const imgs = DODONGS.map(d => {
+    const im = new Image();
+    im.src = d.circle;
+    return im;
+  });
+
+  const canvas = document.getElementById('potCanvas');
+  const ctx = canvas.getContext('2d');
+  const trayEl = document.getElementById('trayGrid');
+  const remainPill = document.getElementById('remainPill');
+  const toastEl = document.getElementById('toast');
+  const modalBg = document.getElementById('modalBg');
+  const modalImg = document.getElementById('modalImg');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalDesc = document.getElementById('modalDesc');
+  const modalBtns = document.getElementById('modalBtns');
+
+  let toastT = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove('show'), 1400);
+  }
+  DodongKit.bindSoundBtn(document.getElementById('soundBtn'), showToast);
+
+  function openModal(imgIdx, title, desc, buttons) {
+    modalImg.src = DODONGS[imgIdx].circle;
+    modalTitle.textContent = title;
+    modalDesc.textContent = desc;
+    modalBtns.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = 'm-btn ' + (b.primary ? 'primary' : 'secondary');
+      btn.textContent = b.text;
+      btn.addEventListener('click', () => {
+        modalBg.classList.remove('open');
+        if (b.onClick) b.onClick();
+      });
+      modalBtns.appendChild(btn);
+    });
+    modalBg.classList.add('open');
+  }
+
+  let engine = null;
+  let dogBodies = []; // Matter bodies with custom .dog = { id, type, layer, visR, z }
+  let particles = [];
+  let shakeAnim = 0;
+  let nextId = 1;
+  let wins = Number(localStorage.getItem(WINS_KEY) || 0);
+  let burstIndices = [];
+
+  let state = {
+    diff: 'big',
+    tray: [],      // { id, type }
+    tools: { shake: 5, undo: 5, magnet: 3 },
+    revived: false,
+    over: false,
+  };
+
+  function setupCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = LOGICAL * dpr;
+    canvas.height = LOGICAL * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  setupCanvas();
+  window.addEventListener('resize', setupCanvas);
+
+  function createEngine() {
+    engine = Engine.create({ gravity: { x: 0, y: 0, scale: 0 } });
+    // Build smooth 24-segment circular pot wall
+    const segs = 24;
+    const wallThick = 28;
+    const wallR = POT_R + wallThick / 2 - 4;
+    const walls = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const wx = CX + Math.cos(a) * wallR;
+      const wy = CY + Math.sin(a) * wallR;
+      const len = (2 * Math.PI * wallR) / segs + 6;
+      const w = Bodies.rectangle(wx, wy, wallThick, len, {
+        isStatic: true,
+        angle: a,
+        restitution: 0.45,
+        friction: 0.12,
+        collisionFilter: { category: 0x0001, mask: 0xFFFF },
+      });
+      walls.push(w);
+    }
+    World.add(engine.world, walls);
+  }
+
+  function addDogBody(type, layer, x, y, angle = null) {
+    const visR = layer === 0 ? 27 : 29;
+    const physR = visR * 0.72;
+    const cat = layer === 0 ? 0x0002 : 0x0004;
+    // Collide with pot walls (0x0001) + same layer (cat), allowing natural 2-layer pile like 抓大鹅!
+    const body = Bodies.circle(x, y, physR, {
+      restitution: 0.35,
+      friction: 0.15,
+      frictionAir: 0.08,
+      angle: angle !== null ? angle : (Math.random() - 0.5) * 0.9,
+      collisionFilter: { category: cat, mask: 0x0001 | cat },
+    });
+    body.dog = { id: nextId++, type, layer, visR, z: layer * 1000 + nextId };
+    dogBodies.push(body);
+    World.add(engine.world, body);
+    return body;
+  }
+
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.6 + Math.random() * 3.4;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 3 + Math.random() * 4,
+        color,
+        life: 1,
+      });
+    }
+  }
+
+  function shuffleArr(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function newGame(diffKey = state.diff) {
+    const cfg = DIFFS[diffKey];
+    createEngine();
+    dogBodies = [];
+    particles = [];
+    nextId = 1;
+
+    const groups = cfg.total / 3;
+    const pool = [];
+    for (let g = 0; g < groups; g++) {
+      const t = g % cfg.types;
+      pool.push(t, t, t);
+    }
+    shuffleArr(pool);
+
+    const lowerCount = Math.floor(cfg.total * 0.45);
+    pool.forEach((type, idx) => {
+      const layer = idx < lowerCount ? 0 : 1;
+      const dist = Math.sqrt(Math.random()) * (POT_R - 36);
+      const ang = Math.random() * Math.PI * 2;
+      addDogBody(type, layer, CX + Math.cos(ang) * dist, CY + Math.sin(ang) * dist);
+    });
+
+    // Pre-settle physics so pile looks crisp immediately
+    for (let s = 0; s < 35; s++) {
+      applyPotForces();
+      Engine.update(engine, 16.67);
+    }
+
+    state = {
+      diff: diffKey,
+      tray: [],
+      tools: { shake: 5, undo: 5, magnet: 3 },
+      revived: false,
+      over: false,
+    };
+    syncDiffTabs();
+    renderUI();
+    saveState();
+    showToast(`🍲 ${cfg.label}开锅！（${cfg.total}只多栋）`);
+  }
+
+  function applyPotForces() {
+    // Gentle swirl-free pull toward pot center so Dodongs cluster naturally inside the round basin
+    for (let i = 0; i < dogBodies.length; i++) {
+      const b = dogBodies[i];
+      const dx = CX - b.position.x;
+      const dy = CY - b.position.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 8) {
+        const strength = 0.000018 * Math.min(dist, 120);
+        Body.applyForce(b, b.position, { x: (dx / dist) * strength, y: (dy / dist) * strength });
+      }
+      // Keep strictly inside pot bounds
+      if (dist > POT_R - 22) {
+        const nx = CX + (dx / dist) * -(POT_R - 24);
+        const ny = CY + (dy / dist) * -(POT_R - 24);
+        Body.setPosition(b, { x: nx, y: ny });
+      }
+    }
+  }
+
+  function insertIntoTray(type, fromX, fromY) {
+    if (state.over || state.tray.length >= 7) return;
+    spawnParticles(fromX, fromY, DODONGS[type].ring, 8);
+    DodongKit.playTap();
+
+    let insertIdx = state.tray.length;
+    for (let i = state.tray.length - 1; i >= 0; i--) {
+      if (state.tray[i].type === type) { insertIdx = i + 1; break; }
+    }
+    state.tray.splice(insertIdx, 0, { id: nextId++, type });
+
+    // Check triple
+    const sameIdx = [];
+    state.tray.forEach((t, i) => { if (t.type === type) sameIdx.push(i); });
+    if (sameIdx.length >= 3) {
+      const rm = sameIdx.slice(0, 3);
+      burstIndices = [...rm];
+      for (let k = rm.length - 1; k >= 0; k--) state.tray.splice(rm[k], 1);
+      DodongKit.playMatch(type, type >= 10);
+      showToast(`✨ 抓齐 3 只「${DODONGS[type].name}」！`);
+      setTimeout(() => { burstIndices = []; renderTray(); }, 250);
+    }
+
+    checkEnd();
+    renderUI();
+    saveState();
+  }
+
+  function handleCanvasTap(clientX, clientY) {
+    if (state.over || state.tray.length >= 7) return;
+    DodongKit.ensureAudio();
+    const rect = canvas.getBoundingClientRect();
+    const x = (clientX - rect.left) / rect.width * LOGICAL;
+    const y = (clientY - rect.top) / rect.height * LOGICAL;
+
+    // Pick topmost Dodong under finger (sort descending by z)
+    const sorted = [...dogBodies].sort((a, b) => b.dog.z - a.dog.z);
+    let hit = null;
+    for (let i = 0; i < sorted.length; i++) {
+      const b = sorted[i];
+      const d = Math.hypot(b.position.x - x, b.position.y - y);
+      if (d <= b.dog.visR + 5) { hit = b; break; }
+    }
+    if (!hit) return;
+
+    // Remove body from pot
+    const idx = dogBodies.indexOf(hit);
+    if (idx !== -1) dogBodies.splice(idx, 1);
+    World.remove(engine.world, hit);
+
+    insertIntoTray(hit.dog.type, hit.position.x, hit.position.y);
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handleCanvasTap(e.clientX, e.clientY);
+  });
+
+  function checkEnd() {
+    if (dogBodies.length === 0 && state.tray.length === 0) {
+      state.over = true;
+      wins++;
+      try {
+        localStorage.setItem(WINS_KEY, String(wins));
+        localStorage.removeItem(SAVE_KEY);
+      } catch {}
+      DodongKit.playWin();
+      openModal(10, '🎉 整锅多栋全抓光啦！', `你已经清空 ${wins} 锅多栋，真·抓狗大师！`, [
+        { text: '再开一锅', primary: true, onClick: () => newGame(state.diff) },
+        { text: '回游乐场', primary: false, onClick: () => { location.href = './hub.html'; } },
+      ]);
+      return;
+    }
+
+    if (state.tray.length >= 7) {
+      state.over = true;
+      DodongKit.playLose();
+      const btns = [];
+      if (!state.revived) {
+        btns.push({
+          text: '✨ 倒回3只回锅续命',
+          primary: true,
+          onClick: () => {
+            state.revived = true;
+            state.over = false;
+            const back = state.tray.splice(0, 3);
+            back.forEach(item => {
+              addDogBody(item.type, 1, CX + (Math.random() - 0.5) * 90, CY + (Math.random() - 0.5) * 90);
+            });
+            DodongKit.playTap();
+            showToast('🍲 已把 3 只多栋倒回锅里继续！');
+            renderUI();
+            saveState();
+          },
+        });
+      }
+      btns.push({ text: '🔄 重新开锅', primary: state.revived, onClick: () => newGame(state.diff) });
+      openModal(6, '🐶 盘子装满啦！', '还剩 ' + dogBodies.length + ' 只多栋在锅里～可以把 3 只倒回锅里续命哦！', btns);
+    }
+  }
+
+  function doShakePot() {
+    if (state.tools.shake <= 0 || state.over || dogBodies.length === 0) return;
+    openModal(11, '🪇 确认颠锅？', '用力把锅里的多栋全部颠匀翻面，把压在底下的狗翻上来！', [
+      { text: '取消', primary: false },
+      {
+        text: '开颠！',
+        primary: true,
+        onClick: () => {
+          state.tools.shake--;
+          shakeAnim = 22;
+          dogBodies.forEach(b => {
+            // Flip layers so bottom dogs float up!
+            const newLayer = Math.random() < 0.5 ? 0 : 1;
+            b.dog.layer = newLayer;
+            b.dog.z = newLayer * 1000 + Math.floor(Math.random() * 900);
+            b.collisionFilter.category = newLayer === 0 ? 0x0002 : 0x0004;
+            b.collisionFilter.mask = 0x0001 | b.collisionFilter.category;
+            Body.setVelocity(b, {
+              x: (Math.random() - 0.5) * 16,
+              y: (Math.random() - 0.5) * 16,
+            });
+            Body.setAngularVelocity(b, (Math.random() - 0.5) * 0.45);
+          });
+          DodongKit.playMatch(7, false);
+          showToast('🪇 呼啦呼啦！全锅多栋翻面成功！');
+          renderUI();
+          saveState();
+        },
+      },
+    ]);
+  }
+
+  function doUndo() {
+    if (state.tools.undo <= 0 || state.over || state.tray.length === 0) {
+      showToast('盘子里还没有多栋可退回哦');
+      return;
+    }
+    const item = state.tray.pop();
+    addDogBody(item.type, 1, CX + (Math.random() - 0.5) * 70, CY + (Math.random() - 0.5) * 70);
+    state.tools.undo--;
+    DodongKit.playTap();
+    showToast('↩️ 已把一只多栋放回锅里');
+    renderUI();
+    saveState();
+  }
+
+  function doMagnet() {
+    if (state.tools.magnet <= 0 || state.over || dogBodies.length === 0) return;
+    // Choose best target type to complete a triple immediately
+    let targetType = null;
+    if (state.tray.length > 0) {
+      const counts = {};
+      state.tray.forEach(t => { counts[t.type] = (counts[t.type] || 0) + 1; });
+      // Prefer type with 2 in tray, else 1 in tray
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      for (const [tStr, cnt] of entries) {
+        const t = Number(tStr);
+        const need = 3 - cnt;
+        const avail = dogBodies.filter(b => b.dog.type === t);
+        if (avail.length >= need && state.tray.length + need <= 7) {
+          targetType = t;
+          break;
+        }
+      }
+    }
+    if (targetType === null) {
+      // Pick any type with 3 in pot if tray has <= 4 items
+      if (state.tray.length <= 4) {
+        const potCounts = {};
+        dogBodies.forEach(b => { potCounts[b.dog.type] = (potCounts[b.dog.type] || 0) + 1; });
+        const found = Object.entries(potCounts).find(([, c]) => c >= 3);
+        if (found) targetType = Number(found[0]);
+      }
+    }
+    if (targetType === null) {
+      showToast('槽位空间不够凑齐啦，先撤回一只试试');
+      return;
+    }
+
+    const inTray = state.tray.filter(t => t.type === targetType).length;
+    const need = 3 - inTray;
+    const matches = dogBodies.filter(b => b.dog.type === targetType).slice(0, need);
+    state.tools.magnet--;
+    matches.forEach(b => {
+      const idx = dogBodies.indexOf(b);
+      if (idx !== -1) dogBodies.splice(idx, 1);
+      World.remove(engine.world, b);
+      insertIntoTray(b.dog.type, b.position.x, b.position.y);
+    });
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    for (let i = 0; i < 7; i++) {
+      const slot = document.createElement('div');
+      const item = state.tray[i];
+      let cls = 'tray-slot';
+      if (item) cls += ' filled';
+      if (state.tray.length >= 6 && !item) cls += ' warn';
+      if (burstIndices.includes(i)) cls += ' burst';
+      slot.className = cls;
+      if (item) slot.innerHTML = `<img src="${DODONGS[item.type].circle}" alt="${DODONGS[item.type].name}" />`;
+      trayEl.appendChild(slot);
+    }
+  }
+
+  function renderUI() {
+    renderTray();
+    remainPill.textContent = `锅里 ${dogBodies.length} 只 · 🏆 ${wins}`;
+    document.getElementById('cntShake').textContent = state.tools.shake;
+    document.getElementById('cntUndo').textContent = state.tools.undo;
+    document.getElementById('cntMagnet').textContent = state.tools.magnet;
+    document.getElementById('btnShake').disabled = state.tools.shake <= 0 || dogBodies.length === 0;
+    document.getElementById('btnUndo').disabled = state.tools.undo <= 0 || state.tray.length === 0;
+    document.getElementById('btnMagnet').disabled = state.tools.magnet <= 0 || dogBodies.length === 0;
+  }
+
+  function syncDiffTabs() {
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.diff === state.diff);
+    });
+  }
+
+  function saveState() {
+    if (state.over) return;
+    try {
+      const payload = {
+        diff: state.diff,
+        tray: state.tray,
+        tools: state.tools,
+        revived: state.revived,
+        dogs: dogBodies.map(b => ({
+          type: b.dog.type,
+          layer: b.dog.layer,
+          x: Math.round(b.position.x),
+          y: Math.round(b.position.y),
+          angle: Number(b.angle.toFixed(2)),
+        })),
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    } catch {}
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.dogs) || d.dogs.length === 0) return false;
+      createEngine();
+      dogBodies = [];
+      nextId = 1;
+      d.dogs.forEach(item => addDogBody(item.type, item.layer, item.x, item.y, item.angle));
+      state = {
+        diff: d.diff || 'big',
+        tray: d.tray || [],
+        tools: d.tools || { shake: 5, undo: 5, magnet: 3 },
+        revived: !!d.revived,
+        over: false,
+      };
+      syncDiffTabs();
+      renderUI();
+      showToast('💾 已恢复上次《抓多栋》进度！');
+      return true;
+    } catch { return false; }
+  }
+
+  function drawLoop() {
+    if (engine) {
+      applyPotForces();
+      Engine.update(engine, 16.67);
+    }
+
+    ctx.clearRect(0, 0, LOGICAL, LOGICAL);
+    ctx.save();
+    if (shakeAnim > 0) {
+      shakeAnim--;
+      const mag = shakeAnim * 0.42;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // Pot handles (left & right ears!)
+    ctx.fillStyle = '#B87B4B';
+    ctx.strokeStyle = '#7C4A26';
+    ctx.lineWidth = 4;
+    [CX - POT_R - 8, CX + POT_R + 8].forEach(hx => {
+      ctx.beginPath();
+      ctx.roundRect(hx - 12, CY - 24, 24, 48, 12);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Outer ceramic rim
+    ctx.beginPath();
+    ctx.arc(CX, CY, POT_R + 12, 0, Math.PI * 2);
+    const rimGrad = ctx.createRadialGradient(CX - 40, CY - 40, 20, CX, CY, POT_R + 12);
+    rimGrad.addColorStop(0, '#E8B584');
+    rimGrad.addColorStop(1, '#A8683A');
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#7C4A26';
+    ctx.stroke();
+
+    // Inner creamy basin
+    ctx.beginPath();
+    ctx.arc(CX, CY, POT_R, 0, Math.PI * 2);
+    const potGrad = ctx.createRadialGradient(CX, CY, 15, CX, CY, POT_R);
+    potGrad.addColorStop(0, '#FFFDF7');
+    potGrad.addColorStop(0.82, '#FDE8CC');
+    potGrad.addColorStop(1, '#E6BA8A');
+    ctx.fillStyle = potGrad;
+    ctx.fill();
+
+    // Draw Dodongs sorted by z (lower layer slightly softer shadow, upper layer crisp pop!)
+    const drawList = [...dogBodies].sort((a, b) => a.dog.z - b.dog.z);
+    for (let i = 0; i < drawList.length; i++) {
+      const b = drawList[i];
+      const { type, layer, visR } = b.dog;
+      const im = imgs[type];
+
+      ctx.save();
+      ctx.translate(b.position.x, b.position.y);
+      ctx.rotate(b.angle);
+
+      // Drop shadow
+      ctx.beginPath();
+      ctx.arc(0, layer === 1 ? 5 : 2, visR * 0.94, 0, Math.PI * 2);
+      ctx.fillStyle = layer === 1 ? 'rgba(107, 62, 38, 0.24)' : 'rgba(107, 62, 38, 0.12)';
+      ctx.fill();
+
+      if (im && im.complete) {
+        ctx.drawImage(im, -visR, -visR, visR * 2, visR * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, visR, 0, Math.PI * 2);
+        ctx.fillStyle = DODONGS[type].ring;
+        ctx.fill();
+      }
+      if (layer === 0) {
+        ctx.beginPath();
+        ctx.arc(0, 0, visR - 1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(107, 62, 38, 0.14)';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.045;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    requestAnimationFrame(drawLoop);
+  }
+
+  document.getElementById('btnShake').addEventListener('click', doShakePot);
+  document.getElementById('btnUndo').addEventListener('click', doUndo);
+  document.getElementById('btnMagnet').addEventListener('click', doMagnet);
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    openModal(0, '🔄 确认重新开锅？', '当前锅里的进度会被重置哦。', [
+      { text: '取消', primary: false },
+      { text: '重新开锅', primary: true, onClick: () => newGame(state.diff) },
+    ]);
+  });
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const d = btn.dataset.diff;
+      if (d === state.diff && !state.over) return;
+      openModal(8, `切换「${DIFFS[d].label}」模式？`, `将重开一锅 ${DIFFS[d].total} 只比格多栋！`, [
+        { text: '取消', primary: false },
+        { text: '开锅！', primary: true, onClick: () => newGame(d) },
+      ]);
+    });
+  });
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+  window.addEventListener('pagehide', saveState);
+
+  if (!loadState()) newGame('big');
+  requestAnimationFrame(drawLoop);
+})();
+</script>
+</body>
+</html>

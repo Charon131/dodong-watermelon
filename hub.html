@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FFF4E6" />
+<title>比格多栋游乐场 🎡🐶</title>
+<style>
+  :root {
+    --bg1: #FFF7EB;
+    --bg2: #FDE5C8;
+    --card: rgba(255, 255, 255, 0.92);
+    --border: #E8C39E;
+    --brown: #6B3E26;
+    --brown-soft: #9C6B4E;
+    --accent: #F59E0B;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--brown);
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: max(16px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom)) 18px;
+  }
+  .hero {
+    background: var(--card);
+    border: 3px solid #E5B483;
+    border-radius: 24px;
+    padding: 18px 16px 16px 16px;
+    text-align: center;
+    box-shadow: 0 10px 26px rgba(107, 62, 38, 0.12);
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .tag-pill {
+    font-size: 11px;
+    font-weight: 800;
+    background: #FEF3C7;
+    color: #B45309;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid #F59E0B;
+  }
+  .sound-btn {
+    height: 32px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: #FFFDF9;
+    color: var(--brown);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 0 10px;
+    cursor: pointer;
+  }
+  .sound-btn.wer-mode { background: #FEF3C7; border-color: #F59E0B; color: #B45309; }
+  .mascot-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 6px 0 8px 0;
+  }
+  .mascot {
+    width: 78px;
+    height: 78px;
+    cursor: pointer;
+    transition: transform 0.14s cubic-bezier(.22,1.6,.36,1);
+    filter: drop-shadow(0 6px 10px rgba(107,62,38,0.16));
+  }
+  .mascot:active { transform: scale(0.90) rotate(-6deg); }
+  .mascot.side { width: 54px; height: 54px; opacity: 0.95; }
+  .hero h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+  .hero p {
+    margin: 6px 0 0 0;
+    font-size: 13px;
+    color: var(--brown-soft);
+    line-height: 1.5;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .game-card {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    text-decoration: none;
+    color: inherit;
+    background: var(--card);
+    border: 2.5px solid var(--border);
+    border-radius: 20px;
+    padding: 12px 14px;
+    box-shadow: 0 5px 0 rgba(139, 90, 43, 0.12);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .game-card:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 rgba(139, 90, 43, 0.12);
+  }
+  .game-icon {
+    width: 66px;
+    height: 66px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .game-icon img {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+  }
+  .game-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .game-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+  .game-title {
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--brown);
+  }
+  .hot-tag {
+    font-size: 10px;
+    font-weight: 900;
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .game-desc {
+    font-size: 12.5px;
+    color: var(--brown-soft);
+    line-height: 1.4;
+    margin: 0 0 6px 0;
+  }
+  .game-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .meta-chip {
+    font-size: 11px;
+    font-weight: 800;
+    background: #FFF4E6;
+    color: #B45309;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .meta-chip.save {
+    background: #ECFDF5;
+    color: #047857;
+  }
+  .play-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #F59E0B, #EA580C);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.28);
+  }
+  .footer-note {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--brown-soft);
+    margin-top: 18px;
+    line-height: 1.6;
+  }
+  .toast {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.85);
+    background: linear-gradient(135deg, #F59E0B, #EA580C);
+    color: #fff;
+    font-weight: 900;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(234,88,12,0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 99;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+</style>
+</head>
+<body>
+<div class="toast" id="toast">🐶 WÉR~!</div>
+<div class="wrap">
+  <div class="hero">
+    <div class="hero-top">
+      <span class="tag-pill">🎡 5款全免费 · 自动存档</span>
+      <button class="sound-btn" id="soundBtn">🐶 wer叫</button>
+    </div>
+    <div class="mascot-row">
+      <img class="mascot side" id="mLeft" alt="薯条多栋" />
+      <img class="mascot" id="mCenter" alt="狗皇帝" title="戳我一下！" />
+      <img class="mascot side" id="mRight" alt="狂奔多栋" />
+    </div>
+    <h1>比格多栋游乐场</h1>
+    <p>戳一下上面三只多栋试听真狗叫声～<br>每款都支持微信单手畅玩 + 切后台自动存档！</p>
+  </div>
+
+  <div class="grid" id="gameGrid"></div>
+
+  <div class="footer-note">
+    🐾 全部进度与最高分自动保存在本机浏览器<br>
+    全站支持防边缘误触返回 &amp; 真·比格犬 wer 叫音效
+  </div>
+</div>
+
+<script src="./assets/dodong-kit.js"></script>
+<script>
+(() => {
+  const { DODONGS } = window.DodongKit;
+  const toastEl = document.getElementById('toast');
+  let toastT = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove('show'), 1500);
+  }
+
+  DodongKit.bindSoundBtn(document.getElementById('soundBtn'), showToast);
+
+  const mLeft = document.getElementById('mLeft');
+  const mCenter = document.getElementById('mCenter');
+  const mRight = document.getElementById('mRight');
+  mLeft.src = DODONGS[4].circle;
+  mCenter.src = DODONGS[10].circle;
+  mRight.src = DODONGS[11].circle;
+
+  mLeft.addEventListener('click', () => { DodongKit.playTap(); showToast('🍟 薯条多栋：wer!'); });
+  mCenter.addEventListener('click', () => { DodongKit.playMatch(10, true); showToast('👑 狗皇帝驾到：WÉR~WÉR~!'); });
+  mRight.addEventListener('click', () => { DodongKit.playWin(); showToast('⚡ 狂奔多栋：WER-WER-WER!!'); });
+
+  const GAMES = [
+    {
+      title: '合成比格多栋',
+      href: './index.html',
+      iconIdx: 10,
+      bg: '#FEF3C7',
+      tag: '招牌人气',
+      tagBg: '#EA580C',
+      desc: '经典合成大西瓜玩法！11 级多栋进化到狗皇帝，双狗皇帝还能合出隐藏狂奔多栋！',
+      bestKey: 'dodong_suika_best',
+      saveKey: 'dodong_suika_save_v2',
+      unit: '分',
+    },
+    {
+      title: '狗了个狗',
+      href: './sheep.html',
+      iconIdx: 4,
+      bg: '#FEE2E2',
+      tag: '超上头',
+      tagBg: '#E11D48',
+      desc: '比格版羊了个羊叠层三消！3 档难度保证有解不恶心人，撤回/移出/洗牌全免费。',
+      bestKey: 'dodong_sheep_wins',
+      saveKey: 'dodong_sheep_save_v1',
+      unit: '次通关',
+    },
+    {
+      title: '抓多栋',
+      href: './catch.html',
+      iconIdx: 8,
+      bg: '#ECFCCB',
+      tag: '物理三消',
+      tagBg: '#65A30D',
+      desc: '微信爆款「抓大鹅」同款！满满一盆圆滚滚多栋挑 3 只消除，还能颠锅摇匀找压底的狗！',
+      bestKey: 'dodong_catch_wins',
+      saveKey: 'dodong_catch_save_v1',
+      unit: '锅清空',
+    },
+    {
+      title: '比格多栋 2048',
+      href: './2048.html',
+      iconIdx: 2,
+      bg: '#DBEAFE',
+      tag: '单手摸鱼',
+      tagBg: '#2563EB',
+      desc: '丝滑滑动合并！从拎耳小狗(2)一路滑出狗皇帝(2048)和隐藏狂奔多栋(4096)，自带撤回。',
+      bestKey: 'dodong_2048_best',
+      saveKey: 'dodong_2048_save_v1',
+      unit: '分',
+    },
+    {
+      title: '狂奔比格',
+      href: './run.html',
+      iconIdx: 11,
+      bg: '#F3E8FF',
+      tag: '魔性跑酷',
+      tagBg: '#9333EA',
+      desc: '残影长腿比格无尽狂奔！点屏二段跳躲障碍，吃薯条加分、吃皇冠开启 5 秒无敌冲撞！',
+      bestKey: 'dodong_run_best',
+      saveKey: null,
+      unit: '米',
+    },
+  ];
+
+  const grid = document.getElementById('gameGrid');
+  GAMES.forEach(g => {
+    const best = Number(localStorage.getItem(g.bestKey) || 0);
+    const hasSave = g.saveKey ? !!localStorage.getItem(g.saveKey) : false;
+
+    const a = document.createElement('a');
+    a.className = 'game-card';
+    a.href = g.href;
+    a.innerHTML = `
+      <div class="game-icon" style="background:${g.bg}">
+        <img src="${DODONGS[g.iconIdx].circle}" alt="${g.title}" />
+      </div>
+      <div class="game-info">
+        <div class="game-title-row">
+          <span class="game-title">${g.title}</span>
+          <span class="hot-tag" style="background:${g.tagBg}">${g.tag}</span>
+        </div>
+        <p class="game-desc">${g.desc}</p>
+        <div class="game-meta">
+          <span class="meta-chip">🏆 最佳：${best} ${g.unit}</span>
+          ${hasSave ? '<span class="meta-chip save">💾 有未完存档</span>' : ''}
+        </div>
+      </div>
+      <div class="play-arrow">▶</div>
+    `;
+    grid.appendChild(a);
+  });
+})();
+</script>
+</body>
+</html>
