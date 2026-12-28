@@ -69,19 +69,35 @@
     width: 100%; max-width: 376px; aspect-ratio: 1 / 1; max-height: 100%;
     background: #C99663; border: 4px solid #9A6336; border-radius: 20px;
     padding: 8px;
-    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
-    gap: 8px;
     box-shadow: inset 0 4px 10px rgba(85,48,22,0.22), 0 8px 20px rgba(107,62,38,0.16);
     touch-action: none;
     position: relative;
   }
+  .grid-bg {
+    width: 100%; height: 100%;
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
+    gap: 8px;
+  }
   .cell {
     background: rgba(255, 246, 234, 0.42);
     border-radius: 13px;
-    position: relative;
-    display: flex; align-items: center; justify-content: center;
-    overflow: hidden;
   }
+  .tile-layer {
+    position: absolute;
+    inset: 8px;
+    pointer-events: none;
+  }
+  .tile-wrap {
+    position: absolute;
+    top: 0; left: 0;
+    transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+    z-index: 3;
+  }
+  .tile-wrap.ghost { z-index: 2; }
+  .tile-wrap.merged-top { z-index: 5; }
+  .tile-wrap.no-anim { transition: none !important; }
+
   .tile {
     width: 100%; height: 100%; border-radius: 12px;
     background: #FFFDF9;
@@ -108,16 +124,20 @@
     background: var(--ring, #F59E0B); color: #fff;
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   }
-  .tile.pop { animation: tilePop 0.18s cubic-bezier(.22,1.5,.36,1); }
-  .tile.merge { animation: tileMerge 0.22s cubic-bezier(.22,1.6,.36,1); }
+  .tile.pop {
+    animation: tilePop 180ms cubic-bezier(.22,1.45,.36,1) 85ms both;
+  }
+  .tile.merge {
+    animation: tileMerge 210ms cubic-bezier(.22,1.55,.36,1) 90ms both;
+  }
   @keyframes tilePop {
-    0% { transform: scale(0.45); opacity: 0.4; }
+    0% { transform: scale(0.25); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
   }
   @keyframes tileMerge {
-    0% { transform: scale(0.84); }
-    55% { transform: scale(1.13); }
-    100% { transform: scale(1); }
+    0% { transform: scale(0.72); opacity: 0.2; }
+    55% { transform: scale(1.16); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
   }
 
   .evo-bar {
@@ -206,7 +226,10 @@
   </div>
 
   <div class="board-wrap" id="boardWrap">
-    <div class="board" id="board"></div>
+    <div class="board" id="board">
+      <div class="grid-bg" id="gridBg"></div>
+      <div class="tile-layer" id="tileLayer"></div>
+    </div>
   </div>
 
   <div class="evo-bar">
@@ -236,18 +259,23 @@
   const DODONGS = window.GAME_DODONGS;
   const SAVE_KEY = 'dodong_2048_save_v1';
   const BEST_KEY = 'dodong_2048_best';
+  const GAP = 8;
 
-  let grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  // Persistent tile objects: { id, val, r, c, isNew, isMerged, mergedFrom }
+  let tiles = [];
+  let nextTileId = 1;
+  let domMap = new Map(); // tileId -> .tile-wrap element
+  let ghostTimers = [];
+
   let score = 0;
   let best = Number(localStorage.getItem(BEST_KEY) || 0);
   let history = [];
   let won2048 = false;
   let won4096 = false;
   let over = false;
-  let newPos = null;
-  let mergedSet = new Set();
 
-  const boardEl = document.getElementById('board');
+  const gridBg = document.getElementById('gridBg');
+  const tileLayer = document.getElementById('tileLayer');
   const boardWrap = document.getElementById('boardWrap');
   const scoreVal = document.getElementById('scoreVal');
   const bestVal = document.getElementById('bestVal');
@@ -261,6 +289,13 @@
   const modalTitle = document.getElementById('modalTitle');
   const modalDesc = document.getElementById('modalDesc');
   const modalBtns = document.getElementById('modalBtns');
+
+  // Build static 4x4 background slots once
+  for (let i = 0; i < 16; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    gridBg.appendChild(cell);
+  }
 
   let toastT = null;
   function showToast(msg) {
@@ -295,66 +330,191 @@
     return Math.max(0, Math.min(11, p));
   }
 
-  function cloneGrid(g) { return g.map(r => r.slice()); }
+  function tilesToMatrix() {
+    const m = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    tiles.forEach(t => { m[t.r][t.c] = t.val; });
+    return m;
+  }
 
-  function spawnTile() {
+  function matrixToTiles(mat) {
+    const list = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (mat[r][c] > 0) {
+          list.push({ id: nextTileId++, val: mat[r][c], r, c, isNew: false, isMerged: false, mergedFrom: null });
+        }
+      }
+    }
+    return list;
+  }
+
+  function getCellMetrics() {
+    const w = tileLayer.clientWidth || 320;
+    const size = (w - GAP * 3) / 4;
+    return { size, step: size + GAP };
+  }
+
+  function posTransform(r, c, step) {
+    return `translate3d(${(c * step).toFixed(2)}px, ${(r * step).toFixed(2)}px, 0)`;
+  }
+
+  function clearGhosts() {
+    ghostTimers.forEach(id => clearTimeout(id));
+    ghostTimers = [];
+    tileLayer.querySelectorAll('.tile-wrap.ghost').forEach(el => el.remove());
+  }
+
+  function createTileEl(t, size, step) {
+    const tier = valToTier(t.val);
+    const info = DODONGS[tier];
+    const wrap = document.createElement('div');
+    wrap.className = 'tile-wrap' + (t.isMerged ? ' merged-top' : '');
+    wrap.dataset.id = String(t.id);
+    wrap.style.width = size.toFixed(2) + 'px';
+    wrap.style.height = size.toFixed(2) + 'px';
+    wrap.style.transform = posTransform(t.r, t.c, step);
+
+    let cls = 'tile';
+    if (t.val === 2048) cls += ' is-king';
+    if (t.val >= 4096) cls += ' is-hidden';
+    if (t.isNew) cls += ' pop';
+    if (t.isMerged) cls += ' merge';
+
+    wrap.innerHTML = `<div class="${cls}" style="--ring:${info.ring}"><img src="${info.square}" alt="${info.name}" /><span class="tile-num">${t.val}</span></div>`;
+    return wrap;
+  }
+
+  function renderTiles(instant = false) {
+    clearGhosts();
+    const { size, step } = getCellMetrics();
+    const activeIds = new Set(tiles.map(t => t.id));
+    const mergedParents = new Map(); // parentId -> target {r, c}
+
+    tiles.forEach(t => {
+      if (t.mergedFrom) {
+        t.mergedFrom.forEach(p => mergedParents.set(p.id, { r: t.r, c: t.c }));
+      }
+    });
+
+    // Slide old merged parents smoothly into destination before removing them
+    for (const [id, el] of Array.from(domMap.entries())) {
+      if (!activeIds.has(id)) {
+        const dest = mergedParents.get(id);
+        if (dest && !instant) {
+          el.classList.add('ghost');
+          el.style.width = size.toFixed(2) + 'px';
+          el.style.height = size.toFixed(2) + 'px';
+          el.style.transform = posTransform(dest.r, dest.c, step);
+          domMap.delete(id);
+          const tid = setTimeout(() => { el.remove(); }, 145);
+          ghostTimers.push(tid);
+        } else {
+          el.remove();
+          domMap.delete(id);
+        }
+      }
+    }
+
+    // Update existing tiles (smooth CSS transform glide!) & mount newly created/merged tiles
+    tiles.forEach(t => {
+      let el = domMap.get(t.id);
+      if (el) {
+        if (instant) el.classList.add('no-anim');
+        else el.classList.remove('no-anim');
+        el.classList.remove('merged-top');
+        el.style.width = size.toFixed(2) + 'px';
+        el.style.height = size.toFixed(2) + 'px';
+        el.style.transform = posTransform(t.r, t.c, step);
+        const inner = el.firstElementChild;
+        if (inner) { inner.classList.remove('pop', 'merge'); }
+      } else {
+        el = createTileEl(t, size, step);
+        if (instant) {
+          el.classList.add('no-anim');
+          const inner = el.firstElementChild;
+          if (inner) inner.classList.remove('pop', 'merge');
+        }
+        tileLayer.appendChild(el);
+        domMap.set(t.id, el);
+      }
+      t.isNew = false;
+      t.isMerged = false;
+      t.mergedFrom = null;
+    });
+
+    if (instant) {
+      void tileLayer.offsetWidth;
+      domMap.forEach(el => el.classList.remove('no-anim'));
+    }
+  }
+
+  function renderHud() {
+    scoreVal.textContent = score;
+    bestVal.textContent = best;
+    undoBtn.disabled = history.length === 0;
+    undoCnt.textContent = `${history.length} 步`;
+
+    let maxVal = 2;
+    tiles.forEach(t => { if (t.val > maxVal) maxVal = t.val; });
+    const maxTier = valToTier(maxVal);
+    maxTileLabel.textContent = `最高：${maxVal} ${DODONGS[maxTier].name}`;
+
+    evoStrip.innerHTML = '';
+    for (let t = 0; t <= 11; t++) {
+      const v = Math.pow(2, t + 1);
+      const item = document.createElement('div');
+      item.className = 'evo-item' + (maxVal >= v ? ' reached' : '') + (maxTier === t ? ' current' : '');
+      item.innerHTML = `<img src="${DODONGS[t].circle}" alt="${v}" /><span>${v >= 1024 ? (v / 1024) + 'k' : v}</span>`;
+      evoStrip.appendChild(item);
+    }
+  }
+
+  function spawnTile(animate = true) {
+    const occupied = new Set(tiles.map(t => `${t.r},${t.c}`));
     const empty = [];
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
-        if (grid[r][c] === 0) empty.push([r, c]);
+        if (!occupied.has(`${r},${c}`)) empty.push([r, c]);
       }
     }
     if (!empty.length) return false;
     const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-    grid[r][c] = Math.random() < 0.9 ? 2 : 4;
-    newPos = `${r},${c}`;
+    tiles.push({
+      id: nextTileId++,
+      val: Math.random() < 0.9 ? 2 : 4,
+      r, c,
+      isNew: animate,
+      isMerged: false,
+      mergedFrom: null,
+    });
     return true;
   }
 
   function newGame() {
-    grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    tileLayer.innerHTML = '';
+    domMap.clear();
+    clearGhosts();
+    tiles = [];
     score = 0;
     history = [];
     won2048 = false;
     won4096 = false;
     over = false;
-    newPos = null;
-    mergedSet.clear();
-    spawnTile();
-    spawnTile();
+    spawnTile(true);
+    spawnTile(true);
     saveState();
-    render();
+    renderTiles(false);
+    renderHud();
     showToast('🔢 新的一局开始，冲向 2048 怪盗礼帽狗！');
   }
 
-  function slideLine(line) {
-    const nonZero = line.filter(v => v !== 0);
-    const out = [];
-    const mergedIndices = [];
-    let gained = 0;
-    let maxMerged = 0;
-    for (let i = 0; i < nonZero.length; i++) {
-      if (i + 1 < nonZero.length && nonZero[i] === nonZero[i + 1]) {
-        const nv = nonZero[i] * 2;
-        out.push(nv);
-        mergedIndices.push(out.length - 1);
-        gained += nv;
-        if (nv > maxMerged) maxMerged = nv;
-        i++;
-      } else {
-        out.push(nonZero[i]);
-      }
-    }
-    while (out.length < 4) out.push(0);
-    return { out, gained, mergedIndices, maxMerged };
-  }
-
   function canMove() {
+    if (tiles.length < 16) return true;
+    const m = tilesToMatrix();
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
-        if (grid[r][c] === 0) return true;
-        if (c < 3 && grid[r][c] === grid[r][c + 1]) return true;
-        if (r < 3 && grid[r][c] === grid[r + 1][c]) return true;
+        if (c < 3 && m[r][c] === m[r][c + 1]) return true;
+        if (r < 3 && m[r][c] === m[r + 1][c]) return true;
       }
     }
     return false;
@@ -363,49 +523,84 @@
   function move(dir) {
     if (over) return;
     DodongKit.ensureAudio();
-    const prev = cloneGrid(grid);
+
+    const prevMat = tilesToMatrix();
     const prevScore = score;
+
+    // Build 4x4 lookup of current tiles
+    const cellMap = Array.from({ length: 4 }, () => [null, null, null, null]);
+    tiles.forEach(t => { cellMap[t.r][t.c] = t; });
+
+    const nextTiles = [];
     let moved = false;
     let gainedTotal = 0;
     let maxMerged = 0;
-    mergedSet.clear();
 
     for (let i = 0; i < 4; i++) {
-      let line = [];
-      for (let j = 0; j < 4; j++) {
-        if (dir === 'left') line.push(grid[i][j]);
-        else if (dir === 'right') line.push(grid[i][3 - j]);
-        else if (dir === 'up') line.push(grid[j][i]);
-        else line.push(grid[3 - j][i]);
-      }
-      const res = slideLine(line);
-      gainedTotal += res.gained;
-      if (res.maxMerged > maxMerged) maxMerged = res.maxMerged;
-
+      const line = [];
       for (let j = 0; j < 4; j++) {
         let r, c;
         if (dir === 'left') { r = i; c = j; }
         else if (dir === 'right') { r = i; c = 3 - j; }
         else if (dir === 'up') { r = j; c = i; }
         else { r = 3 - j; c = i; }
-        if (grid[r][c] !== res.out[j]) moved = true;
-        grid[r][c] = res.out[j];
-        if (res.mergedIndices.includes(j)) mergedSet.add(`${r},${c}`);
+        if (cellMap[r][c]) line.push(cellMap[r][c]);
+      }
+
+      let outIdx = 0;
+      for (let k = 0; k < line.length; k++) {
+        let destR, destC;
+        if (dir === 'left') { destR = i; destC = outIdx; }
+        else if (dir === 'right') { destR = i; destC = 3 - outIdx; }
+        else if (dir === 'up') { destR = outIdx; destC = i; }
+        else { destR = 3 - outIdx; destC = i; }
+
+        if (k + 1 < line.length && line[k].val === line[k + 1].val) {
+          const a = line[k];
+          const b = line[k + 1];
+          const nv = a.val * 2;
+          moved = true;
+          gainedTotal += nv;
+          if (nv > maxMerged) maxMerged = nv;
+          nextTiles.push({
+            id: nextTileId++,
+            val: nv,
+            r: destR,
+            c: destC,
+            isNew: false,
+            isMerged: true,
+            mergedFrom: [a, b],
+          });
+          k++;
+        } else {
+          const t = line[k];
+          if (t.r !== destR || t.c !== destC) moved = true;
+          t.r = destR;
+          t.c = destC;
+          t.isNew = false;
+          t.isMerged = false;
+          t.mergedFrom = null;
+          nextTiles.push(t);
+        }
+        outIdx++;
       }
     }
 
     if (!moved) return;
 
-    history.push({ grid: prev, score: prevScore });
+    history.push({ grid: prevMat, score: prevScore });
     if (history.length > 5) history.shift();
 
+    tiles = nextTiles;
     score += gainedTotal;
     if (score > best) {
       best = score;
       try { localStorage.setItem(BEST_KEY, String(best)); } catch {}
     }
 
-    spawnTile();
+    spawnTile(true);
+    renderTiles(false);
+    renderHud();
 
     if (maxMerged >= 2048 && !won2048) {
       won2048 = true;
@@ -438,73 +633,31 @@
     }
 
     saveState();
-    render();
   }
 
   function undo() {
     if (history.length === 0) return;
     const snap = history.pop();
-    grid = snap.grid;
+    tileLayer.innerHTML = '';
+    domMap.clear();
+    clearGhosts();
+    tiles = matrixToTiles(snap.grid);
     score = snap.score;
     over = false;
-    newPos = null;
-    mergedSet.clear();
     DodongKit.playTap();
     saveState();
-    render();
+    renderTiles(true);
+    renderHud();
     showToast('↩️ 已撤回上一步');
-  }
-
-  function render() {
-    scoreVal.textContent = score;
-    bestVal.textContent = best;
-    undoBtn.disabled = history.length === 0;
-    undoCnt.textContent = `${history.length} 步`;
-
-    let maxVal = 2;
-    boardEl.innerHTML = '';
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        const cell = document.createElement('div');
-        cell.className = 'cell';
-        const val = grid[r][c];
-        if (val > maxVal) maxVal = val;
-        if (val > 0) {
-          const tier = valToTier(val);
-          const info = DODONGS[tier];
-          const key = `${r},${c}`;
-          const tile = document.createElement('div');
-          let cls = 'tile';
-          if (val === 2048) cls += ' is-king';
-          if (val >= 4096) cls += ' is-hidden';
-          if (newPos === key) cls += ' pop';
-          if (mergedSet.has(key)) cls += ' merge';
-          tile.className = cls;
-          tile.style.setProperty('--ring', info.ring);
-          tile.innerHTML = `<img src="${info.square}" alt="${info.name}" /><span class="tile-num">${val}</span>`;
-          cell.appendChild(tile);
-        }
-        boardEl.appendChild(cell);
-      }
-    }
-
-    const maxTier = valToTier(maxVal);
-    maxTileLabel.textContent = `最高：${maxVal} ${DODONGS[maxTier].name}`;
-
-    evoStrip.innerHTML = '';
-    for (let t = 0; t <= 11; t++) {
-      const v = Math.pow(2, t + 1);
-      const item = document.createElement('div');
-      item.className = 'evo-item' + (maxVal >= v ? ' reached' : '') + (maxTier === t ? ' current' : '');
-      item.innerHTML = `<img src="${DODONGS[t].circle}" alt="${v}" /><span>${v >= 1024 ? (v / 1024) + 'k' : v}</span>`;
-      evoStrip.appendChild(item);
-    }
   }
 
   function saveState() {
     if (over) return;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ grid, score, won2048, won4096, history }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        grid: tilesToMatrix(),
+        score, won2048, won4096, history,
+      }));
     } catch {}
   }
 
@@ -514,18 +667,22 @@
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (!d || !Array.isArray(d.grid) || d.grid.length !== 4) return false;
-      grid = d.grid;
+      tiles = matrixToTiles(d.grid);
+      if (tiles.length === 0) return false;
       score = Number(d.score || 0);
       won2048 = !!d.won2048;
       won4096 = !!d.won4096;
       history = Array.isArray(d.history) ? d.history : [];
-      render();
+      renderTiles(true);
+      renderHud();
       showToast('💾 已恢复上次 2048 进度！');
       return true;
     } catch { return false; }
   }
 
-  // Unified pointer + touch swipe handler inside boardWrap (prevents Android pull-to-refresh & scroll)
+  window.addEventListener('resize', () => renderTiles(true));
+
+  // Unified pointer + touch swipe handler inside boardWrap
   let sx = 0, sy = 0, tracking = false;
   boardWrap.addEventListener('pointerdown', (e) => {
     sx = e.clientX; sy = e.clientY; tracking = true;
