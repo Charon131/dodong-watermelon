@@ -197,11 +197,12 @@
 </div>
 
 <script src="./assets/matter.min.js"></script>
-<script src="./assets/dodong-kit.js"></script>
+<script src="./assets/dodong-kit.js?v=2"></script>
+<script src="./assets/pack-catch.js?v=2"></script>
 <script>
 (() => {
   const { Engine, World, Bodies, Body } = Matter;
-  const { DODONGS } = window.DodongKit;
+  const DODONGS = window.GAME_DODONGS;
 
   const SAVE_KEY = 'dodong_catch_save_v1';
   const WINS_KEY = 'dodong_catch_wins';
@@ -680,10 +681,14 @@
     } catch { return false; }
   }
 
-  function drawLoop() {
-    if (engine) {
+  let lastTs = 0;
+  function drawLoop(ts) {
+    if (!lastTs) lastTs = ts;
+    const stepMs = Math.min(ts - lastTs, 33.3);
+    lastTs = ts;
+    if (engine && stepMs > 0) {
       applyPotForces();
-      Engine.update(engine, 16.67);
+      Engine.update(engine, stepMs);
     }
 
     ctx.clearRect(0, 0, LOGICAL, LOGICAL);

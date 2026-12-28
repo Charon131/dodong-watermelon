@@ -244,10 +244,10 @@
   </div>
 </div>
 
-<script src="./assets/dodong-kit.js"></script>
+<script src="./assets/dodong-kit.js?v=2"></script>
 <script>
 (() => {
-  const { DODONGS } = window.DodongKit;
+  const { HUB_ICONS } = window.DodongKit;
   const toastEl = document.getElementById('toast');
   let toastT = null;
   function showToast(msg) {
@@ -262,19 +262,19 @@
   const mLeft = document.getElementById('mLeft');
   const mCenter = document.getElementById('mCenter');
   const mRight = document.getElementById('mRight');
-  mLeft.src = DODONGS[4].circle;
-  mCenter.src = DODONGS[10].circle;
-  mRight.src = DODONGS[11].circle;
+  mLeft.src = HUB_ICONS.mLeft;
+  mCenter.src = HUB_ICONS.mCenter;
+  mRight.src = HUB_ICONS.mRight;
 
-  mLeft.addEventListener('click', () => { DodongKit.playTap(); showToast('🍟 薯条多栋：wer!'); });
-  mCenter.addEventListener('click', () => { DodongKit.playMatch(10, true); showToast('👑 狗皇帝驾到：WÉR~WÉR~!'); });
-  mRight.addEventListener('click', () => { DodongKit.playWin(); showToast('⚡ 狂奔多栋：WER-WER-WER!!'); });
+  mLeft.addEventListener('click', () => { DodongKit.playTap(); showToast('🫧 泡泡浴多栋：wer!'); });
+  mCenter.addEventListener('click', () => { DodongKit.playMatch(10, true); showToast('👑 朕何罪之有：WÉR~WÉR~!'); });
+  mRight.addEventListener('click', () => { DodongKit.playWin(); showToast('🌹 叼玫瑰多栋：WER-WER-WER!!'); });
 
   const GAMES = [
     {
       title: '合成比格多栋',
       href: './index.html',
-      iconIdx: 10,
+      iconSrc: HUB_ICONS.cardWatermelon,
       bg: '#FEF3C7',
       tag: '招牌人气',
       tagBg: '#EA580C',
@@ -286,11 +286,11 @@
     {
       title: '狗了个狗',
       href: './sheep.html',
-      iconIdx: 4,
+      iconSrc: HUB_ICONS.cardSheep,
       bg: '#FEE2E2',
       tag: '超上头',
       tagBg: '#E11D48',
-      desc: '比格版羊了个羊叠层三消！3 档难度保证有解不恶心人，撤回/移出/洗牌全免费。',
+      desc: '比格版羊了个羊叠层三消！15 款专属搞笑多栋不重样，3 档难度保证有解，道具全免费。',
       bestKey: 'dodong_sheep_wins',
       saveKey: 'dodong_sheep_save_v1',
       unit: '次通关',
@@ -298,11 +298,11 @@
     {
       title: '抓多栋',
       href: './catch.html',
-      iconIdx: 8,
+      iconSrc: HUB_ICONS.cardCatch,
       bg: '#ECFCCB',
       tag: '物理三消',
       tagBg: '#65A30D',
-      desc: '微信爆款「抓大鹅」同款！满满一盆圆滚滚多栋挑 3 只消除，还能颠锅摇匀找压底的狗！',
+      desc: '微信爆款「抓大鹅」同款！满满一盆专属圆滚滚多栋挑 3 只消除，还能颠锅摇匀找压底的狗！',
       bestKey: 'dodong_catch_wins',
       saveKey: 'dodong_catch_save_v1',
       unit: '锅清空',
@@ -310,11 +310,11 @@
     {
       title: '比格多栋 2048',
       href: './2048.html',
-      iconIdx: 2,
+      iconSrc: HUB_ICONS.card2048,
       bg: '#DBEAFE',
       tag: '单手摸鱼',
       tagBg: '#2563EB',
-      desc: '丝滑滑动合并！从拎耳小狗(2)一路滑出狗皇帝(2048)和隐藏狂奔多栋(4096)，自带撤回。',
+      desc: '丝滑滑动合并！12 级专属进化从乖巧揣手狗(2)一路滑到怪盗礼帽狗(2048)与灭世多栋(4096)！',
       bestKey: 'dodong_2048_best',
       saveKey: 'dodong_2048_save_v1',
       unit: '分',
@@ -322,7 +322,7 @@
     {
       title: '狂奔比格',
       href: './run.html',
-      iconIdx: 11,
+      iconSrc: HUB_ICONS.cardRun,
       bg: '#F3E8FF',
       tag: '魔性跑酷',
       tagBg: '#9333EA',
@@ -343,7 +343,7 @@
     a.href = g.href;
     a.innerHTML = `
       <div class="game-icon" style="background:${g.bg}">
-        <img src="${DODONGS[g.iconIdx].circle}" alt="${g.title}" />
+        <img src="${g.iconSrc}" alt="${g.title}" />
       </div>
       <div class="game-info">
         <div class="game-title-row">

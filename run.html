@@ -164,17 +164,18 @@
   <button class="jump-btn" id="jumpBtn">🐾 跳 跃 / 二 段 跳</button>
 </div>
 
-<script src="./assets/dodong-kit.js"></script>
+<script src="./assets/dodong-kit.js?v=2"></script>
+<script src="./assets/pack-run.js?v=2"></script>
 <script>
 (() => {
-  const { DODONGS } = window.DodongKit;
+  const DODONGS = window.GAME_DODONGS;
   const BEST_KEY = 'dodong_run_best';
 
   const heroImg = new Image();
-  heroImg.src = DODONGS[11].circle;
-  const kingImg = new Image();
-  kingImg.src = DODONGS[10].circle;
-  document.getElementById('ovImg').src = DODONGS[11].circle;
+  heroImg.src = DODONGS[0].circle;
+  const turboImg = new Image();
+  turboImg.src = DODONGS[1].circle;
+  document.getElementById('ovImg').src = DODONGS[0].circle;
 
   const canvas = document.getElementById('runCanvas');
   const ctx = canvas.getContext('2d');
@@ -218,11 +219,12 @@
 
   let mode = 'idle'; // idle | playing | paused | over
   let dist = 0;
-  let speed = 5.0;
+  let speed = 3.6;
   let tick = 0;
-  let invTimer = 0; // frames of invincible crown rush
-  let spawnCd = 55;
+  let invTimer = 0; // 60fps-equivalent ticks of invincible crown rush (300 = 5s)
+  let spawnCd = 75;
   let itemCd = 95;
+  let lastTs = 0;
 
   const dog = {
     x: 74,
@@ -245,11 +247,11 @@
 
   function resetGame() {
     dist = 0;
-    speed = 5.1;
+    speed = 3.6;
     tick = 0;
     invTimer = 0;
-    spawnCd = 55;
-    itemCd = 85;
+    spawnCd = 75;
+    itemCd = 90;
     dog.x = Math.round(W * 0.2);
     dog.y = GROUND_Y - dog.r;
     dog.vy = 0;
@@ -288,7 +290,7 @@
       return;
     }
     if (dog.jumps > 0) {
-      dog.vy = dog.jumps === 2 ? -11.6 : -10.4;
+      dog.vy = dog.jumps === 2 ? -10.8 : -9.6;
       dog.jumps--;
       dog.squash = 1.22;
       burst(dog.x, dog.y + dog.r - 4, dog.jumps === 1 ? '#FDE68A' : '#C084FC', 7);
@@ -309,7 +311,7 @@
     if (mode === 'playing') {
       mode = 'paused';
       pauseBtn.textContent = '▶️';
-      ovImg.src = DODONGS[11].circle;
+      ovImg.src = DODONGS[0].circle;
       ovTitle.textContent = '已暂停 🐾';
       ovDesc.textContent = `当前已狂奔 ${Math.floor(dist)} 米，喘口气继续冲！`;
       startBtn.textContent = '▶️ 继续狂奔';
@@ -331,7 +333,7 @@
       try { localStorage.setItem(BEST_KEY, String(best)); } catch {}
     }
     DodongKit.playLose();
-    ovImg.src = isNew ? DODONGS[10].circle : DODONGS[6].circle;
+    ovImg.src = isNew ? DODONGS[2].circle : DODONGS[3].circle;
     ovTitle.textContent = isNew ? `🏆 新纪录 ${finalM} 米！` : `🐶 撞到障碍啦（${finalM} 米）`;
     ovDesc.textContent = isNew ? '腿都跑出残影了！比格速度新天花板！' : `最远纪录：${best} 米。再跑一局刷新它！`;
     startBtn.textContent = '⚡ 再跑一局';
@@ -382,24 +384,24 @@
     });
   }
 
-  function update() {
+  function update(dt) {
     if (mode !== 'playing') return;
-    tick++;
+    tick += dt;
 
-    const boost = invTimer > 0 ? 1.38 : 1;
-    speed = Math.min(10.2, 5.1 + dist * 0.0042);
+    const boost = invTimer > 0 ? 1.22 : 1;
+    speed = Math.min(7.2, 3.6 + dist * 0.0032);
     const curSp = speed * boost;
-    dist += curSp * 0.055;
+    dist += curSp * 0.055 * dt;
     distVal.textContent = Math.floor(dist) + ' m';
 
     if (invTimer > 0) {
-      invTimer--;
+      invTimer = Math.max(0, invTimer - dt);
       if (invTimer === 0) showToast('👑 无敌冲刺结束，注意躲障碍！');
     }
 
-    // Dog physics
-    dog.vy += 0.62;
-    dog.y += dog.vy;
+    // Dog physics (delta-time normalized for 60Hz / 120Hz / 240Hz displays)
+    dog.vy += 0.50 * dt;
+    dog.y += dog.vy * dt;
     const floorY = GROUND_Y - dog.r;
     if (dog.y >= floorY) {
       if (dog.jumps < 2) dog.squash = 0.82;
@@ -407,40 +409,40 @@
       dog.vy = 0;
       dog.jumps = 2;
     }
-    dog.squash += (1 - dog.squash) * 0.22;
+    dog.squash += (1 - dog.squash) * Math.min(1, 0.22 * dt);
 
     // Motion-blur ghost trail
-    if (tick % 3 === 0) {
+    if (Math.floor(tick / 3) !== Math.floor((tick - dt) / 3)) {
       dog.trail.push({ x: dog.x, y: dog.y, alpha: invTimer > 0 ? 0.55 : 0.30 });
       if (dog.trail.length > 5) dog.trail.shift();
     }
-    dog.trail.forEach(t => { t.x -= curSp * 0.85; t.alpha *= 0.82; });
+    dog.trail.forEach(t => { t.x -= curSp * 0.85 * dt; t.alpha *= Math.pow(0.82, dt); });
 
     // Clouds
     clouds.forEach(c => {
-      c.x -= curSp * 0.22 * c.s;
+      c.x -= curSp * 0.22 * c.s * dt;
       if (c.x < -60) { c.x = W + 60; c.y = 26 + Math.random() * 55; }
     });
 
     // Spawn obstacles & items
-    spawnCd--;
+    spawnCd -= dt;
     if (spawnCd <= 0) {
       spawnObstacle();
-      const minGap = Math.max(40, 74 - dist * 0.03);
-      spawnCd = Math.round(minGap + Math.random() * 34);
+      const minGap = Math.max(58, 96 - dist * 0.03);
+      spawnCd = Math.round(minGap + Math.random() * 38);
     }
 
-    itemCd--;
+    itemCd -= dt;
     if (itemCd <= 0) {
       spawnCollectible();
-      itemCd = Math.round(75 + Math.random() * 65);
+      itemCd = Math.round(85 + Math.random() * 65);
     }
 
     // Move & collide obstacles
-    const hitR = dog.r * 0.72;
+    const hitR = dog.r * 0.70;
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
-      o.x -= curSp;
+      o.x -= curSp * dt;
       if (o.x < -60) { obstacles.splice(i, 1); continue; }
 
       const ox = o.x + o.w / 2;
@@ -466,16 +468,16 @@
     // Move & collect items
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
-      it.x -= curSp;
+      it.x -= curSp * dt;
       if (it.x < -50) { items.splice(i, 1); continue; }
       const d = Math.hypot(dog.x - it.x, dog.y - it.y);
       if (d < dog.r + it.r) {
         items.splice(i, 1);
         if (it.kind === 'crown') {
-          invTimer = 300; // 5 seconds at 60fps
+          invTimer = 300; // 5 seconds at 60fps-normalized time
           burst(it.x, it.y, '#FACC15', 18);
           DodongKit.playWin();
-          showToast('👑 狗皇帝 5 秒无敌冲刺！！');
+          showToast('👑 5 秒无敌狂奔冲刺！！');
         } else {
           dist += 25;
           burst(it.x, it.y, '#EF4444', 12);
@@ -488,10 +490,10 @@
     // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.12;
-      p.life -= 0.04;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 0.12 * dt;
+      p.life -= 0.04 * dt;
       if (p.life <= 0) particles.splice(i, 1);
     }
   }
@@ -571,7 +573,7 @@
     ctx.fill();
 
     // Motion blur trail
-    const sprite = invTimer > 0 ? kingImg : heroImg;
+    const sprite = invTimer > 0 ? turboImg : heroImg;
     dog.trail.forEach(t => {
       if (t.alpha < 0.04) return;
       ctx.save();
@@ -633,8 +635,11 @@
     });
   }
 
-  function loop() {
-    update();
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min((ts - lastTs) / 16.6667, 2.2);
+    lastTs = ts;
+    update(dt);
     draw();
     requestAnimationFrame(loop);
   }

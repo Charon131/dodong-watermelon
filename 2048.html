@@ -211,7 +211,7 @@
 
   <div class="evo-bar">
     <div class="evo-head">
-      <span>🐾 进化路线（2 → 2048 狗皇帝 → 4096 狂奔多栋）</span>
+      <span>🐾 进化路线（2 → 2048 怪盗礼帽狗 → 4096 灭世爆星狗）</span>
       <span id="maxTileLabel">当前最高：2</span>
     </div>
     <div class="evo-strip" id="evoStrip"></div>
@@ -229,10 +229,11 @@
   </div>
 </div>
 
-<script src="./assets/dodong-kit.js"></script>
+<script src="./assets/dodong-kit.js?v=2"></script>
+<script src="./assets/pack-2048.js?v=2"></script>
 <script>
 (() => {
-  const { DODONGS } = window.DodongKit;
+  const DODONGS = window.GAME_DODONGS;
   const SAVE_KEY = 'dodong_2048_save_v1';
   const BEST_KEY = 'dodong_2048_best';
 
@@ -323,7 +324,7 @@
     spawnTile();
     saveState();
     render();
-    showToast('🔢 新的一局开始，冲向狗皇帝 2048！');
+    showToast('🔢 新的一局开始，冲向 2048 怪盗礼帽狗！');
   }
 
   function slideLine(line) {
@@ -409,14 +410,14 @@
     if (maxMerged >= 2048 && !won2048) {
       won2048 = true;
       DodongKit.playWin();
-      openModal(10, '👑 狗皇帝 2048 驾到！', '太强啦！你可以继续挑战把双狗皇帝合成隐藏款 4096「狂奔多栋」！', [
+      openModal(10, '🎩 2048 怪盗礼帽狗登场！', '太强啦！你可以继续挑战合成终极隐藏款 4096「灭世爆星狗」！', [
         { text: '继续冲 4096！', primary: true },
         { text: '重新开始', primary: false, onClick: newGame },
       ]);
     } else if (maxMerged >= 4096 && !won4096) {
       won4096 = true;
       DodongKit.playWin();
-      openModal(11, '⚡ 隐藏款 4096 狂奔多栋解锁！', '传说级战绩！整场比格游乐场都在给你鼓掌！', [
+      openModal(11, '💥 终极 4096 灭世爆星狗解锁！', '传说级战绩！整场比格游乐场都在给你鼓掌！', [
         { text: '继续刷分！', primary: true },
       ]);
     } else if (gainedTotal > 0) {
