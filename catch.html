@@ -196,9 +196,9 @@
   </div>
 </div>
 
-<script src="./assets/matter.min.js"></script>
-<script src="./assets/dodong-kit.js?v=2"></script>
-<script src="./assets/pack-catch.js?v=2"></script>
+<script src="./assets/vendor/matter.min.js"></script>
+<script src="./assets/js/dodong-kit.js?v=3"></script>
+<script src="./assets/js/pack-catch.js?v=3"></script>
 <script>
 (() => {
   const { Engine, World, Bodies, Body } = Matter;
@@ -749,7 +749,7 @@
       ctx.fillStyle = layer === 1 ? 'rgba(107, 62, 38, 0.24)' : 'rgba(107, 62, 38, 0.12)';
       ctx.fill();
 
-      if (im && im.complete) {
+      if (im && im.complete && im.naturalWidth > 0) {
         ctx.drawImage(im, -visR, -visR, visR * 2, visR * 2);
       } else {
         ctx.beginPath();
